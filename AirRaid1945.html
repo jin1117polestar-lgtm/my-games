@@ -28,11 +28,24 @@
         #pause-btn { position: absolute; top: 8px; right: 10px; background: rgba(0,0,0,0.4); border: 1px solid #0af; color: #0af; font-size: 13px; padding: 6px 10px; border-radius: 4px; box-shadow: none; z-index: 15; }
         #buff-status { font-weight:bold; height:16px; color:#0af; font-size:12px; }
 
-        .ship-picker { display: flex; gap: 18px; margin: 14px 0 20px; }
-        .ship-card { border: 2px solid #333; background: rgba(255,255,255,0.03); border-radius: 8px; padding: 12px; width: 150px; cursor: pointer; }
+        .ship-picker { display: block; margin: 6px 0 10px; width: 320px; max-width: 94%; }
+        #ship-demo { width: 100%; height: auto; display: block; border: 1px solid #1c2a44; border-radius: 8px 8px 0 0; }
+        .ship-info { background: rgba(255,255,255,0.04); border: 1px solid #1c2a44; border-top: none; padding: 8px 10px; text-align: left; }
+        .ship-name { font-size: 18px; font-weight: bold; }
+        .ship-name span { font-size: 10px; color: #9ab; margin-left: 8px; font-weight: normal; }
+        .ship-catch { font-size: 11px; color: #dde; margin: 3px 0 7px; }
+        .ship-cols { display: flex; gap: 10px; align-items: flex-start; }
+        .ship-procon { font-size: 10px; line-height: 1.5; flex: 1; }
+        .ship-thumbs { display: flex; gap: 6px; margin-top: 8px; }
+        .ship-thumb { flex: 1; border: 2px solid #333; border-radius: 8px; padding: 4px 2px; cursor: pointer; background: rgba(255,255,255,0.03); font-size: 9px; color: #aaa; }
+        .ship-thumb img { width: 44px; height: 44px; object-fit: contain; display: block; margin: 0 auto 2px; }
+        .ship-thumb.selected { color: #fff; background: rgba(255,255,255,0.08); }
+        .ship-card { border: 2px solid #333; background: rgba(255,255,255,0.03); border-radius: 8px; padding: 6px 8px; width: 132px; cursor: pointer; }
         .ship-card.selected { border-color: #0af; box-shadow: 0 0 15px #0af; }
-        .ship-card canvas { image-rendering: pixelated; margin-bottom: 6px; }
-        .ship-card h3 { margin: 4px 0; font-size: 13px; color: #0af; }
+        .ship-card canvas { image-rendering: pixelated; width: 60px; height: 60px; display: block; margin: 0 auto 2px; }
+        .ship-card h3 { margin: 2px 0; font-size: 12px; color: #0af; }
+        /* 4機分のカードで縦に長くなるため、タイトル画面は上詰め+スクロール可にする(中央寄せだと上が切れる) */
+        #start-screen { justify-content: flex-start; padding: 10px 0 16px; box-sizing: border-box; touch-action: pan-y; }
         .stat-bar-row { display: flex; align-items: center; gap: 4px; font-size: 9px; color: #aaa; margin: 2px 0; text-align: left; }
         .stat-bar { width: 60px; height: 5px; background: #222; border-radius: 2px; overflow: hidden; }
         .stat-bar-fill { height: 100%; background: #0af; }
@@ -40,6 +53,10 @@
         #bomb-btn:disabled { background: #333; box-shadow: none; opacity: 0.5; }
         #bomb-count { position: absolute; top: -6px; right: -6px; background: #fff; color: #000; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; display: flex; align-items: center; justify-content: center; }
         #bomb-wrap { position: relative; }
+        /* カウンター: かすりで溜めたSPゲージが満タンの時だけ押せる。押せる状態は光って知らせる。 */
+        #counter-btn { background: #0cc; box-shadow: 0 0 16px #0ff; padding: 0; font-size: 10px; border-radius: 50%; width: 60px; height: 60px; margin: 0; animation: counterPulse 0.6s infinite alternate; }
+        #counter-btn:disabled { background: #222; color: #555; box-shadow: none; animation: none; }
+        @keyframes counterPulse { from { box-shadow: 0 0 8px #0ff; } to { box-shadow: 0 0 24px #0ff, 0 0 6px #fff; } }
     </style>
 </head>
 <body>
@@ -76,7 +93,7 @@
             <div class="ship-picker" id="ship-picker"></div>
 
             <button onclick="startGame()">SCRAMBLE!</button>
-            <p style="color:#666; font-size:10px; margin-top:14px; line-height:1.6;">ドラッグで機体移動・自動射撃<br>アイテムで武器強化・ボムストック<br>ボムボタンで画面全体を薙ぎ払う</p>
+            <p style="color:#666; font-size:10px; margin-top:14px; line-height:1.6;">ドラッグで機体移動・自動射撃<br>当たり判定は機体中心の光る点だけ<br>弾にかすってゲージを溜め、COUNTERで撃ち返せ<br>敵に近づいて撃つほど大ダメージ</p>
 
             <!-- デバッグ用パスワード入力(4桁): デバッグの度に毎回最初からプレイし直すのが大変という要望により追加。
                  一般プレイの邪魔にならないよう小さく控えめに配置する。 -->
@@ -106,9 +123,10 @@
         <div id="bomb-wrap">
             <button id="bomb-btn" onclick="useBomb()">BOMB<span id="bomb-count">3</span></button>
         </div>
+        <button id="counter-btn" onclick="useCounter()" disabled>COUNTER</button>
         <div style="text-align:left;">
             <div id="buff-status"></div>
-            <div style="color:#555; font-size:9px; margin-top:3px;">DRAG TO MOVE / AUTO FIRE</div>
+            <div style="color:#555; font-size:9px; margin-top:3px;">DRAG TO MOVE / AUTO FIRE<br>弾にかすってゲージを溜めろ</div>
         </div>
     </div>
 </div>
@@ -139,7 +157,7 @@ function drawSprite(spr, x, y, scale, flashWhite) {
 const SHIPS = [
     {
         id: 0, name: "ライトニング", desc: "バランス型", subWeapon: "search", imgSrc: "assets/ships/ship_lightning.png",
-        speed: 1.8, power: 2, bombPower: 2, shotInterval: 260, bulletSpeed: 720,
+        speed: 1.0, power: 2, bombPower: 2, shotInterval: 260, bulletSpeed: 720,
         sprite: buildSprite([
             "p.........",
             "bb........",
@@ -163,7 +181,7 @@ const SHIPS = [
     },
     {
         id: 1, name: "コメット", desc: "高速連射型", subWeapon: "rapidVulcan", imgSrc: "assets/ships/ship_comet.png",
-        speed: 2.6, power: 1, bombPower: 1, shotInterval: 130, bulletSpeed: 780,
+        speed: 1.3, power: 1, bombPower: 1, shotInterval: 130, bulletSpeed: 780,
         sprite: buildSprite([
             "p.........",
             "bb........",
@@ -185,6 +203,35 @@ const SHIPS = [
         ], { b:"#ff5a2b", h:"#ffb27a", s:"#a31f00", g:"#330b00", c:"#fff0b0", w:"#ffd27a", u:"#ffe9c2", r:"#ffe14d", m:"#2b6cff", p:"#333333" })
     }
 ];
+// 3・4機目(ビーム系)。緑と赤は実弾、こちらはビームという住み分け。
+// アズール: 敵を貫通する長射程レーザー。縦に並んだ敵をまとめて抜ける(誘爆と相性が良い)。動きは重め。
+// ヴァイオレット: 射程の短い拡散ビーム。離れると届かないが、懐に入れば全弾が刺さる(接近撃ちと相性が良い)。
+// 画像が読めなかった時の予備のドット絵は、既存2機のものを流用する。
+SHIPS.push({
+    id: 2, name: "アズール", desc: "貫通レーザー型", subWeapon: null, mainWeapon: "laser", imgSrc: "assets/ships/ship_azure.png",
+    speed: 0.9, power: 3, bombPower: 2, shotInterval: 300, bulletSpeed: 900, sprite: SHIPS[0].sprite
+});
+SHIPS.push({
+    id: 3, name: "ヴァイオレット", desc: "近接拡散ビーム型", subWeapon: null, mainWeapon: "spread", imgSrc: "assets/ships/ship_violet.png",
+    speed: 1.15, power: 0.55, bombPower: 1.5, shotInterval: 200, bulletSpeed: 760, sprite: SHIPS[1].sprite
+});
+// 4機の「一長一短」。grazeMulはかすり1回で溜まるゲージの倍率(=カウンターを撃てる頻度の差)。
+// pro/conは選択画面にそのまま表示して、選ぶ時点で性格の違いが分かるようにする。
+// statsは選択画面の5項目(各1〜5)。火力は「密着時の強さ」、射程は「離れても当たるか」を表す。
+[
+    { grazeMul: 1.0, accent: "#6fd08a", catchCopy: "狙わなくても当たる。迷ったらこの1機。",
+      stats: { spd: 3, pow: 3, rng: 4, bmb: 5, gau: 3 },
+      pro: "最初から誘導弾つき／ボムが4機中最強", con: "連射が遅く、押し切る力は弱い" },
+    { grazeMul: 1.5, accent: "#ff7a5a", catchCopy: "弾の隙間を縫って、カウンターを連発しろ。",
+      stats: { spd: 5, pow: 3, rng: 3, bmb: 2, gau: 5 },
+      pro: "最速。かすりでゲージが1.5倍溜まる", con: "一発が軽く、ボムは最弱" },
+    { grazeMul: 0.8, accent: "#6cb8ff", catchCopy: "離れた場所から、列ごと撃ち抜く。",
+      stats: { spd: 2, pow: 3, rng: 5, bmb: 4, gau: 2 },
+      pro: "敵を貫通。遠くからでも威力が落ちない", con: "動きが重く、ゲージが溜まりにくい" },
+    { grazeMul: 1.2, accent: "#c98aff", catchCopy: "懐に飛び込め。届けば誰よりも強い。",
+      stats: { spd: 4, pow: 5, rng: 1, bmb: 3, gau: 4 },
+      pro: "密着時の火力は4機中最大", con: "弾が遠くまで届かない" }
+].forEach((t, i) => Object.assign(SHIPS[i], t));
 
 // 自機イラストの縁取り(アウトライン)生成: 背景と同系色になっても視認できるよう、
 // シルエットを複数方向にスタンプして輪郭を作る(shadowBlurのような滲みを避けるための技法)。
@@ -349,8 +396,10 @@ const BOSS_TEMPLATE = [
 // 3層当たり判定の定義(cx/cy: ボス中心からのオフセット比率, w/h: ボス描画サイズに対する比率)。
 // core=本体(自機接触即死・被弾でメインHPに直撃)、weapons=個別HPを持つ副パーツ(自機接触はグレイズのみ)、
 // それ以外(定義に含まれない領域)は完全ノーコリジョンの装飾部分として扱う。
+// 体力(hpMul)は実測で決めている: 武装Lv3で理想的に撃ち続けた場合の撃破時間が、被弾判定を小さくする前は
+// 10〜25秒しかなく手ごたえがなかったため、30〜40秒(実戦では回避しながらなので1分弱)になるよう引き上げた。
 const BOSSES = [
-    { name: "海竜改", scale: 1.0, widthMul: 1.18, hpMul: 1.7, imgSrc: "assets/bosses/boss_seadragon_v2_full.png",
+    { name: "海竜改", scale: 1.0, widthMul: 1.18, hpMul: 4.6, imgSrc: "assets/bosses/boss_seadragon_v2_full.png",
       entranceType: "riseFlip", heightRatio: 0.80,
       // 当たり判定を一から見直し(画像の透明余白をトリミング済みの実アート比率に基づいて再定義):
       // 画像を横方向にピクセル解析した結果、中央の船体(core)は全高の9割強で幅は全体の4割程度、
@@ -364,7 +413,7 @@ const BOSSES = [
           ]
       },
       sprite: buildSprite(BOSS_TEMPLATE, { b:"#2f6e6e", h:"#7fd9d9", s:"#123333", g:"#0a1e1e", c:"#aef2ff", w:"#4a9a9a", t:"#ffe14d", r:"#ff5555", p:"#222222" }) },
-    { name: "陸戦重爆", scale: 1.12, hpMul: 1.8, imgSrc: "assets/bosses/boss_whitetiger_v1_full.png",
+    { name: "陸戦重爆", scale: 1.12, hpMul: 2.9, imgSrc: "assets/bosses/boss_whitetiger_v1_full.png",
       entranceType: "driveIn", heightRatio: 0.66,
       hitboxDef: {
           core: { cx: 0, cy: 0.05, w: 0.30, h: 0.78 },
@@ -375,7 +424,7 @@ const BOSSES = [
           ]
       },
       sprite: buildSprite(BOSS_TEMPLATE, { b:"#5a6b2e", h:"#a8c060", s:"#232a10", g:"#141a08", c:"#e8ffb0", w:"#7a8a3e", t:"#ffe14d", r:"#ff5555", p:"#222222" }) },
-    { name: "要塞戦闘機", scale: 1.28, hpMul: 1.25, imgSrc: "assets/bosses/boss_queenbee_v1_full.png",
+    { name: "要塞戦闘機", scale: 1.28, hpMul: 2.0, imgSrc: "assets/bosses/boss_queenbee_v1_full.png",
       entranceType: "fadeIn", heightRatio: 0.40,
       hitboxDef: {
           // 女王バチは翼(装飾/ノーコリジョン)を明確に除外しつつも、ダッシュ&ホバーで動き回る本体を
@@ -520,6 +569,72 @@ const player = {
     weaponLv: 1, invuln: 0, ship: null
 };
 
+// ============ 手ごたえ(ゲームフィール)まわりの共通部品 ============
+// 自機の被弾判定は機体の箱(26x28)ではなく、中心の小さな「コア」だけにする。
+// 弾幕を「避けられるもの」にするための土台で、コアは機体の上に光る点として常に見せる。
+const CORE_R = 3;        // 被弾判定の半径
+const GRAZE_R = 17;      // かすり判定の半径(この内側をコアに当たらず通過した弾がかすり)
+function coreX() { return player.x + player.w / 2; }
+function coreY() { return player.y + player.h / 2; }
+let hitStopT = 0;        // ヒットストップ(撃破の瞬間に世界を一瞬止める)残り秒
+let timeSlowT = 0;       // 紙一重スロー残り秒(実時間)
+let slowCooldown = 0;    // 紙一重スローの再発動待ち(連発で邪魔にならないように)
+let pendingBlasts = [];  // 誘爆の爆風: { x, y, r, dmg, t(発火までの秒), life(見た目の残り) }
+let counterFlashT = 0;   // カウンター発動時の画面フラッシュ
+let grazeRingT = 0;      // かすり時にコアの周りへ出す輪の残り時間
+function vib(pattern) { try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {} }
+function addHitStop(sec) { hitStopT = Math.max(hitStopT, sec); }
+function addGauge(n) {
+    spGauge = Math.min(100, spGauge + n);
+    const btn = document.getElementById("counter-btn");
+    if (btn) btn.disabled = spGauge < 100;
+}
+
+// 敵弾を得点メダルに変える(弾消し)。filterFnを渡すとその条件に合う弾だけを変換する。
+// メダルは自機へ吸い寄せられる。危機がそのままご褒美に変わる瞬間を作るための仕組み。
+function cancelBullets(filterFn) {
+    let n = 0;
+    for (let i = enemyBullets.length - 1; i >= 0; i--) {
+        const eb = enemyBullets[i];
+        if (filterFn && !filterFn(eb)) continue;
+        items.push({ x: eb.x - 5, y: eb.y - 5, w: 10, h: 10, type: "medal", vy: 0, magnet: true });
+        createExplosion(eb.x, eb.y, "#ffe14d", 2);
+        enemyBullets.splice(i, 1);
+        n++;
+    }
+    return n;
+}
+
+// カウンター: かすりで溜めたゲージを放ち、画面上の敵弾を自分の誘導弾に変えて撃ち返す。
+// ボム(緊急回避)とは役割を分け、「避け続けた人だけが撃てる攻めの一手」にする。
+function useCounter() {
+    if (gameState !== "PLAY" || spGauge < 100) return;
+    spGauge = 0;
+    document.getElementById("counter-btn").disabled = true;
+    const cx = coreX(), cy = coreY();
+    let converted = 0;
+    for (let i = enemyBullets.length - 1; i >= 0; i--) {
+        const eb = enemyBullets[i];
+        if (converted < 60) {
+            const ang = Math.atan2(eb.y - cy, eb.x - cx);
+            player.bullets.push({ x: eb.x, y: eb.y, w: 5, h: 5, vx: Math.cos(ang) * 120, vy: -260, dmg: 1, color: "#7ff", homing: true, turnRate: 7 });
+            converted++;
+        } else {
+            items.push({ x: eb.x - 5, y: eb.y - 5, w: 10, h: 10, type: "medal", vy: 0, magnet: true });
+        }
+    }
+    enemyBullets = [];
+    // 弾が少ない場面で撃っても空振りにならないよう、最低保証として自機から誘導弾の輪を放つ。
+    for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        player.bullets.push({ x: cx, y: cy, w: 5, h: 5, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200, dmg: 1, color: "#7ff", homing: true, turnRate: 7 });
+    }
+    player.invuln = Math.max(player.invuln, 0.7);
+    counterFlashT = 0.35; shake = 14; addHitStop(0.07);
+    beep(300, 0.35, "sawtooth", 0.16, 1800);
+    vib(40);
+}
+
 function findNearestTarget(fromX, fromY) {
     let best = null, bestDist = Infinity;
     if (bossIsVulnerable()) {
@@ -548,47 +663,97 @@ function createExplosion(x, y, color, count=8, size=null) {
     explosionAnims.push({ x, y, frame: 0, t: 0, size: animSize });
 }
 
-// ============ 機体選択画面 ============
+// ============ 機体選択画面(格納庫) ============
+// 選ぶ時点で「自分はこう遊ぶ」と決められるよう、選択中の1機を大きく見せる:
+//   上段 = その機体の実際の撃ち方が動いて見える実演 / 中段 = 名前・一言・5項目の性能・長所短所 / 下段 = 4機の切替
+const SHIP_STAT_LABELS = [["spd", "速さ"], ["pow", "火力"], ["rng", "射程"], ["bmb", "ボム"], ["gau", "ゲージ"]];
+let demoBullets = [], demoLast = 0, demoShotT = 0, demoSubT = 0, demoRaf = null;
+const DEMO_TARGETS = [{ x: 150, y: 30 }, { x: 92, y: 58 }, { x: 208, y: 58 }];
 function buildShipPicker() {
     const wrap = document.getElementById("ship-picker");
-    wrap.innerHTML = "";
-    SHIPS.forEach(ship => {
-        const card = document.createElement("div");
-        card.className = "ship-card" + (ship.id === selectedShipIdx ? " selected" : "");
-        card.onclick = () => { selectedShipIdx = ship.id; buildShipPicker(); };
-        const prevCanvas = document.createElement("canvas");
-        prevCanvas.width = 84; prevCanvas.height = 84;
-        card.appendChild(prevCanvas);
-        const h3 = document.createElement("h3"); h3.innerText = ship.name;
-        card.appendChild(h3);
-        const desc = document.createElement("div"); desc.style.cssText = "font-size:10px;color:#888;margin-bottom:4px;"; desc.innerText = ship.desc;
-        card.appendChild(desc);
-        [["SPEED", ship.speed/2.6], ["POWER", ship.power/2], ["BOMB", ship.bombPower/2]].forEach(([label, ratio]) => {
-            const row = document.createElement("div"); row.className = "stat-bar-row";
-            row.innerHTML = `<span style="width:36px;">${label}</span><div class="stat-bar"><div class="stat-bar-fill" style="width:${Math.round(ratio*100)}%"></div></div>`;
-            card.appendChild(row);
-        });
-        wrap.appendChild(card);
-        const pctx = prevCanvas.getContext("2d");
-        if (ship.imgLoaded) {
-            pctx.imageSmoothingEnabled = true;
-            const srcImg = ship.outlineImg || ship.img;
-            const iw = srcImg.width, ih = srcImg.height;
-            const scale = Math.min((84-10)/iw, (84-10)/ih);
-            const ox = (84 - iw*scale)/2, oy = (84 - ih*scale)/2;
-            pctx.drawImage(srcImg, ox, oy, iw*scale, ih*scale);
-        } else {
-            pctx.imageSmoothingEnabled = false;
-            const s = ship.sprite;
-            const scale = Math.min((84-10)/s.w, (84-10)/s.h);
-            const ox = (84 - s.w*scale)/2, oy = (84 - s.h*scale)/2;
-            for (let r=0;r<s.rows.length;r++) for (let c=0;c<s.rows[r].length;c++) {
-                const ch = s.rows[r][c]; if (ch==='.') continue;
-                pctx.fillStyle = s.palette[ch];
-                pctx.fillRect(ox+c*scale, oy+r*scale, scale, scale);
-            }
-        }
+    const ship = SHIPS[selectedShipIdx];
+    const bars = SHIP_STAT_LABELS.map(([k, label]) =>
+        `<div class="stat-bar-row"><span style="width:38px;">${label}</span><div class="stat-bar"><div class="stat-bar-fill" style="width:${ship.stats[k] * 20}%;background:${ship.accent}"></div></div></div>`).join("");
+    const thumbs = SHIPS.map(s =>
+        `<div class="ship-thumb${s.id === selectedShipIdx ? " selected" : ""}" data-id="${s.id}" style="${s.id === selectedShipIdx ? `border-color:${s.accent};box-shadow:0 0 12px ${s.accent}` : ""}"><img src="${s.imgSrc}" alt="${s.name}"><div>${s.name}</div></div>`).join("");
+    wrap.innerHTML =
+        `<canvas id="ship-demo" width="300" height="170"></canvas>
+         <div class="ship-info">
+           <div class="ship-name" style="color:${ship.accent}">${ship.name}<span>${ship.desc}</span></div>
+           <div class="ship-catch">${ship.catchCopy}</div>
+           <div class="ship-cols"><div>${bars}</div>
+             <div class="ship-procon"><div style="color:#7fd8a0;">○ ${ship.pro}</div><div style="color:#e08a8a;">× ${ship.con}</div></div></div>
+         </div>
+         <div class="ship-thumbs">${thumbs}</div>`;
+    wrap.querySelectorAll(".ship-thumb").forEach(el => {
+        el.onclick = () => { selectedShipIdx = Number(el.dataset.id); demoBullets = []; ensureAudio(); beep(700, 0.06, "square", 0.05, 1100); buildShipPicker(); };
     });
+    if (!demoRaf) demoRaf = requestAnimationFrame(shipDemoLoop);
+}
+// 実演: 選択中の機体が武装Lv3相当で撃ち続ける様子を小さな画面で再現する(実際の弾の出方をなぞった簡易版)。
+function shipDemoLoop(ts) {
+    demoRaf = null;
+    if (gameState !== "TITLE") return; // ゲームが始まったら止める
+    const cv = document.getElementById("ship-demo");
+    if (!cv) return;
+    const c = cv.getContext("2d");
+    const dt = Math.min(0.05, (ts - (demoLast || ts)) / 1000); demoLast = ts;
+    const ship = SHIPS[selectedShipIdx];
+    const sx = 150 + Math.sin(ts / 900) * 55, sy = 140;
+    const K = 0.42; // 実戦の速度を実演画面の縮尺に合わせる係数
+    demoShotT -= dt; demoSubT -= dt;
+    if (demoShotT <= 0) {
+        demoShotT = ship.shotInterval / 1000;
+        if (ship.mainWeapon === "laser") {
+            [-5, 5].forEach(o => demoBullets.push({ x: sx + o, y: sy - 18, vx: 0, vy: -ship.bulletSpeed * K, w: 3, h: 16, color: "#7fd8ff" }));
+        } else if (ship.mainWeapon === "spread") {
+            for (let i = 0; i < 6; i++) { const f = (i - 2.5) / 2.5; demoBullets.push({ x: sx, y: sy - 14, vx: f * 230 * K, vy: -ship.bulletSpeed * K, w: 2.5, h: 6, color: "#e3a6ff", life: 0.26 }); }
+        } else {
+            [-180, 0, 0, 180].forEach((vx, i) => demoBullets.push({ x: sx + (i === 1 ? -2 : i === 2 ? 2 : 0), y: sy - 14, vx: vx * K, vy: -ship.bulletSpeed * K, w: 2.5, h: 8, color: i === 1 || i === 2 ? "#fff" : "#0af" }));
+        }
+    }
+    if (demoSubT <= 0 && ship.subWeapon) {
+        if (ship.subWeapon === "search") { demoSubT = 0.38; demoBullets.push({ x: sx, y: sy - 8, vx: (Math.random() < 0.5 ? -1 : 1) * 30, vy: -150, w: 3, h: 5, color: "#7fffd4", homing: true }); }
+        else { demoSubT = 0.28; [-1, 1].forEach(s => demoBullets.push({ x: sx + s * 7, y: sy - 10, vx: s * 80 * K, vy: -ship.bulletSpeed * K, w: 2, h: 6, color: "#ffe14d" })); }
+    }
+    // 背景(暗い空+流れる線)
+    c.fillStyle = "#070b14"; c.fillRect(0, 0, 300, 170);
+    c.strokeStyle = "rgba(90,130,200,0.18)"; c.lineWidth = 1;
+    for (let i = 0; i < 9; i++) { const y = ((ts / 12) + i * 22) % 190 - 10; c.beginPath(); c.moveTo(20 + (i * 67) % 260, y); c.lineTo(20 + (i * 67) % 260, y + 12); c.stroke(); }
+    // 的
+    DEMO_TARGETS.forEach(t => {
+        if (t.flash > 0) t.flash -= dt;
+        c.fillStyle = t.flash > 0 ? "#fff" : "#a33"; c.beginPath(); c.moveTo(t.x, t.y - 7); c.lineTo(t.x + 7, t.y); c.lineTo(t.x, t.y + 7); c.lineTo(t.x - 7, t.y); c.closePath(); c.fill();
+    });
+    // 弾
+    for (let i = demoBullets.length - 1; i >= 0; i--) {
+        const b = demoBullets[i];
+        if (b.homing) {
+            let best = DEMO_TARGETS[0], bd = 1e9;
+            DEMO_TARGETS.forEach(t => { const d = Math.hypot(t.x - b.x, t.y - b.y); if (d < bd) { bd = d; best = t; } });
+            const len = Math.max(1, bd), turn = Math.min(1, 5 * dt);
+            b.vx += ((best.x - b.x) / len * 170 - b.vx) * turn; b.vy += ((best.y - b.y) / len * 170 - b.vy) * turn;
+        }
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        if (b.life !== undefined) b.life -= dt;
+        let gone = b.y < -20 || b.x < -10 || b.x > 310 || (b.life !== undefined && b.life <= 0);
+        for (const t of DEMO_TARGETS) {
+            if (Math.abs(b.x - t.x) < 8 && Math.abs(b.y - t.y) < 9) { t.flash = 0.06; if (ship.mainWeapon !== "laser" || b.homing) gone = true; }
+        }
+        if (gone) { demoBullets.splice(i, 1); continue; }
+        c.shadowBlur = 6; c.shadowColor = b.color; c.fillStyle = b.color; c.fillRect(b.x - b.w / 2, b.y, b.w, b.h);
+    }
+    c.shadowBlur = 0;
+    // 射程の短い機体は「届く範囲」を点線で示す
+    if (ship.mainWeapon === "spread") {
+        c.strokeStyle = "rgba(227,166,255,0.35)"; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(20, sy - 14 - ship.bulletSpeed * K * 0.26); c.lineTo(280, sy - 14 - ship.bulletSpeed * K * 0.26); c.stroke(); c.setLineDash([]);
+        c.fillStyle = "rgba(227,166,255,0.6)"; c.font = "9px sans-serif"; c.textAlign = "left"; c.fillText("ここまでしか届かない", 22, sy - 18 - ship.bulletSpeed * K * 0.26);
+    }
+    // 機体
+    const img = ship.imgLoaded ? (ship.outlineImg || ship.img) : null;
+    if (img) { const h = 44, w = h * img.width / img.height; c.imageSmoothingEnabled = true; c.drawImage(img, sx - w / 2, sy - h / 2, w, h); }
+    else { c.fillStyle = ship.accent; c.fillRect(sx - 8, sy - 10, 16, 20); }
+    demoRaf = requestAnimationFrame(shipDemoLoop);
 }
 buildShipPicker();
 
@@ -806,7 +971,8 @@ function drawBackground(dt) {
 // ============ ウェーブ制御 ============
 const STAGE_LENGTH = 32; // 撃破必要体数(ボス出現までの目安)
 function initStage() {
-    enemies = []; enemyBullets = []; items = []; boss = null; bossDecoys = [];
+    enemies = []; enemyBullets = []; items = []; boss = null; bossDecoys = []; pendingBlasts = [];
+    document.getElementById("counter-btn").disabled = spGauge < 100;
     document.getElementById("boss-hp-container").style.display = "none";
     document.getElementById("stage").innerText = stageNum + (isHardMode() ? "-B" : "");
     stageTimer = 0; spawnTimer = 1; stageEnemiesLeft = STAGE_LENGTH + stageNum*6;
@@ -977,19 +1143,31 @@ window.addEventListener("touchstart", e => {
     // ボム/ポーズボタン上でのタッチ開始時、lastTouchX/Yが直前のドラッグ位置のまま残ってしまい、
     // 次に別の場所で新しくドラッグを始めた瞬間に古い座標との差分(dx/dy)が発生して自機が瞬間移動する不具合があった。
     // ボタン操作時は必ずnullへ戻し、次のtouchmoveが「今回の開始点」から正しく計算されるようにする。
-    if (e.target.closest("#bomb-btn,#pause-btn,button")) { lastTouchX = null; lastTouchY = null; return; }
-    lastTouchX = e.touches[0].clientX; lastTouchY = e.touches[0].clientY;
+    // 移動に使う指を1本だけ「識別番号」で覚える。こうしておくと、片手でドラッグしながら
+    // もう片方の指でBOMB/COUNTERを押しても、移動が止まったり機体が飛んだりしない。
+    const t = e.changedTouches[0];
+    if (e.target.closest("button,input")) return; // ボタン・入力欄へのタッチは移動に使わない
+    if (moveTouchId === null) { moveTouchId = t.identifier; lastTouchX = t.clientX; lastTouchY = t.clientY; }
 }, {passive: false});
+let moveTouchId = null;
+function endMoveTouch(e) {
+    for (const t of e.changedTouches) if (t.identifier === moveTouchId) { moveTouchId = null; lastTouchX = null; lastTouchY = null; }
+}
+window.addEventListener("touchend", endMoveTouch);
+window.addEventListener("touchcancel", endMoveTouch);
 window.addEventListener("touchmove", e => {
-    if (gameState !== "PLAY" || lastTouchX === null) return;
+    if (gameState !== "PLAY" || moveTouchId === null || lastTouchX === null) return;
+    let t = null;
+    for (const tt of e.touches) if (tt.identifier === moveTouchId) t = tt;
+    if (!t) return;
     const rect = canvas.getBoundingClientRect();
     const scale = canvas.width / rect.width;
-    const dx = (e.touches[0].clientX - lastTouchX) * scale * player.ship.speed;
-    const dy = (e.touches[0].clientY - lastTouchY) * scale * player.ship.speed;
+    const dx = (t.clientX - lastTouchX) * scale * player.ship.speed;
+    const dy = (t.clientY - lastTouchY) * scale * player.ship.speed;
     player.x = Math.max(0, Math.min(canvas.width - player.w, player.x + dx));
     player.y = Math.max(0, Math.min(canvas.height - player.h, player.y + dy));
-    lastTouchX = e.touches[0].clientX;
-    lastTouchY = e.touches[0].clientY;
+    lastTouchX = t.clientX;
+    lastTouchY = t.clientY;
     e.preventDefault();
 }, {passive: false});
 let mouseDown = false;
@@ -1018,7 +1196,11 @@ function togglePause() {
         requestAnimationFrame(gameLoop);
     }
 }
-window.addEventListener("keydown", e => { if (e.code === "KeyP" || e.code === "Escape") togglePause(); });
+window.addEventListener("keydown", e => {
+    if (e.code === "KeyP" || e.code === "Escape") togglePause();
+    else if (e.code === "Space") { e.preventDefault(); useBomb(); }   // PCでの確認用
+    else if (e.code === "KeyX") useCounter();                          // PCでの確認用
+});
 
 function useBomb() {
     if (gameState !== "PLAY" || bombStock <= 0) return;
@@ -1034,7 +1216,8 @@ function useBomb() {
         if (enemies[i].hp <= 0) { killEnemy(enemies[i], i); }
     }
     if (bossIsVulnerable()) {
-        boss.hp -= dmg * 2;
+        // ボスへのボムは「最大体力の何%」で効かせる(体力を増やしてもボムの価値が目減りしないように)。
+        boss.hp -= boss.maxHp * 0.04 * player.ship.bombPower;
         checkBossPhase();
         updateBossHpBar();
         if (boss.hp <= 0) defeatBoss();
@@ -1115,6 +1298,28 @@ function fireWeapon(now) {
     const cx = player.x + player.w/2 - 2;
     const lv = player.weaponLv;
     const bp = player.ship.power * (lv >= 5 ? 1.5 : 1);
+    if (player.ship.mainWeapon === "laser") {
+        // アズール: 貫通レーザー。Lvで本数(1→2→3)と貫通数が増える。同じ敵には1発につき1回だけ当たる。
+        const n = lv >= 4 ? 3 : (lv >= 2 ? 2 : 1);
+        const dmg = bp * (lv === 3 ? 1.3 : 1);
+        for (let i = 0; i < n; i++) {
+            const off = (i - (n - 1) / 2) * 10;
+            player.bullets.push({ x: cx + off - 1, y: player.y - 10, w: 5, h: 30, vx: 0, dmg, color: "#7fd8ff", pierce: true, hitsLeft: 3 + Math.floor(lv / 2), hitList: [] });
+        }
+        return;
+    }
+    if (player.ship.mainWeapon === "spread") {
+        // ヴァイオレット: 射程の短い拡散ビーム。Lvで粒の数(4→8)が増える。lifeが尽きると消える=届く距離が短い。
+        // 1粒の威力はLvごとの表で決める。実測(同条件で大型艦を撃ち続けた時の毎秒ダメージ)で、
+        // 密着時は他機の約1.4倍、中距離は同等以下、遠距離は0になるよう合わせた値。
+        const n = 3 + lv;
+        const pelletDmg = [0.55, 1.0, 1.5, 1.9, 2.2][lv - 1];
+        for (let i = 0; i < n; i++) {
+            const f = (i - (n - 1) / 2) / ((n - 1) / 2); // -1〜1
+            player.bullets.push({ x: cx, y: player.y, w: 4, h: 10, vx: f * 230, dmg: pelletDmg, color: "#e3a6ff", life: 0.26 });
+        }
+        return;
+    }
     if (lv >= 4) {
         // Lv4-5: 5WAY(Lv5は威力強化)
         for (let i=-2; i<=2; i++) player.bullets.push({ x: cx, y: player.y, w: 4, h: 15, vx: i*140, dmg: bp, color: lv>=5?"#fff":"#0af" });
@@ -1135,7 +1340,9 @@ function fireWeapon(now) {
 //   「命中精度より弾幕の量と広さ」で押すコメットの高速連射型アイデンティティを担う)
 function fireSubWeapon(now) {
     const lv = player.weaponLv;
-    if (lv < 2 || !player.ship.subWeapon) return;
+    if (!player.ship.subWeapon) return;
+    // ライトニングの誘導弾だけは武装Lv1から撃てる(「最初から狙わなくても当たる」がこの機体の持ち味)。
+    if (lv < 2 && player.ship.subWeapon !== "search") return;
     const cx = player.x + player.w/2 - 2;
     const bp = player.ship.power;
     if (player.ship.subWeapon === "search") {
@@ -1162,6 +1369,11 @@ function fireSubWeapon(now) {
 function damagePlayer(now) {
     if (player.invuln > 0) return;
     life--; shake = 30; player.invuln = 1.6; comboCount = 0;
+    // 被弾の瞬間は長めに止めて「やられた」を刻み、周囲の弾を消して連続被弾の理不尽さを防ぐ。
+    addHitStop(0.13); vib([70, 40, 70]);
+    for (let i = enemyBullets.length - 1; i >= 0; i--) {
+        if (Math.hypot(enemyBullets[i].x - coreX(), enemyBullets[i].y - coreY()) < 100) enemyBullets.splice(i, 1);
+    }
     player.weaponLv = Math.max(1, player.weaponLv - 1);
     document.getElementById("weaponlv").innerText = "Lv" + player.weaponLv;
     sfx.hurt();
@@ -1172,14 +1384,24 @@ function damagePlayer(now) {
 function killEnemy(e, idx) {
     // e.x/e.yは既に敵の中心座標(makeEnemy/衝突判定と同じ基準)なので、+e.w/2・+e.h/2を足すと
     // 右下にずれる(戦艦sizeでは約40pxのズレ)。中心そのものを使う。
-    createExplosion(e.x, e.y, "#ffa040", 10);
+    const big = e.maxHp >= 4;
+    createExplosion(e.x, e.y, "#ffa040", big ? 16 : 10);
     enemies.splice(idx, 1);
     comboCount++; comboTimer = 0;
     let pts = Math.floor(e.pts * (1 + comboCount * 0.08));
     addScore(pts);
     spawnItem(e.x, e.y);
-    spGauge = Math.min(100, spGauge + 2);
+    addGauge(2);
     stageEnemiesLeft = Math.max(0, stageEnemiesLeft - 1);
+    // 撃破の手ごたえ: コンボが伸びるほど撃破音の音程が上がる。中型以上は一瞬世界を止めて重さを出す。
+    const c = Math.min(comboCount, 30);
+    beep(150 + c * 12, big ? 0.24 : 0.14, "sawtooth", big ? 0.15 : 0.1, 45);
+    beep(520 + c * 28, 0.06, "square", 0.045);
+    if (big) { addHitStop(0.055); shake = Math.max(shake, 9); vib(18); }
+    // 誘爆: 少し遅れて周囲を巻き込む爆風を予約する(編隊の要を撃つと連鎖して崩れる)。
+    pendingBlasts.push({ x: e.x, y: e.y, r: 34 + Math.max(e.w, e.h) * 0.5, dmg: big ? 2 : 1, t: 0.07, life: 0.22, fired: false });
+    // 大物を倒すと、その周囲の敵弾がメダルに変わって吸い寄せられる(弾消し)。
+    if (e.maxHp >= 5) cancelBullets(eb => Math.hypot(eb.x - e.x, eb.y - e.y) < 130);
 }
 
 function updateBossHpBar() {
@@ -1190,7 +1412,13 @@ function updateBossHpBar() {
 function checkBossPhase() {
     const ratio = boss.hp / boss.maxHp;
     const newPhase = ratio > 0.6 ? 1 : (ratio > 0.3 ? 2 : 3);
-    if (newPhase !== bossPhase) { bossPhase = newPhase; shake = 15; }
+    if (newPhase !== bossPhase) {
+        bossPhase = newPhase; shake = 18;
+        // 形態が変わる節目: 画面の弾を全部メダルに変え、一瞬止めて「削り切った」区切りを見せる。
+        cancelBullets(); addHitStop(0.09); vib(30);
+        createExplosion(boss.x, boss.y, "#ffcf6b", 20);
+        beep(200, 0.3, "sawtooth", 0.14, 900);
+    }
 }
 
 function defeatBoss() {
@@ -1199,6 +1427,11 @@ function defeatBoss() {
     createExplosion(boss.x, boss.y, "#ff8040", 50);
     addScore(3000 + stageNum*500); comboCount = 0; shake = 45;
     sfx.explode();
+    // 撃破の締め: 残った弾は全部メダルに。長めに止めてから連続爆発させる。
+    cancelBullets(); addHitStop(0.18); vib([60, 40, 120]);
+    for (let k = 0; k < 6; k++) {
+        createExplosion(boss.x + (Math.random()-0.5)*boss.w*0.7, boss.y + (Math.random()-0.5)*boss.h*0.6, "#ffb040", 14);
+    }
     boss = null;
     bossDecoys = []; // 本体撃破と同時に残存デコイも消す(本体のいない分身だけが弾を撃ち続けるのを防ぐ)
     // ボス撃破と同フレームのupdate()内でボス出現条件(敵ゼロ)を再判定してしまい、
@@ -1264,6 +1497,7 @@ function update(dt, now) {
             b.y -= player.ship.bulletSpeed * dt;
             b.x += (b.vx || 0) * dt;
         }
+        if (b.life !== undefined) { b.life -= dt; if (b.life <= 0) { player.bullets.splice(i, 1); continue; } } // 射程の短い弾
         if (b.y < -20 || b.y > canvas.height+20 || b.x < -20 || b.x > canvas.width+20) { player.bullets.splice(i, 1); continue; }
 
         if (bossIsVulnerable()) {
@@ -1274,8 +1508,9 @@ function update(dt, now) {
                 if (wpn.destroyed) continue;
                 const r = getBossRegionRect(boss, wpn);
                 if (b.x < r.x+r.w && b.x+b.w > r.x && b.y < r.y+r.h && b.y+b.h > r.y) {
-                    if (!b.pierce || --b.hitsLeft <= 0) player.bullets.splice(i, 1);
+                    player.bullets.splice(i, 1); // 貫通弾もボスでは止まる(貫通させると重なっている間じゅう毎フレーム当たってしまう)
                     wpn.hp -= b.dmg;
+                    wpn.hitFlash = 0.08;
                     sfx.bossHit();
                     createExplosion(b.x, b.y, "#f80", 3);
                     if (wpn.hp <= 0) destroyWeapon(boss, wpn);
@@ -1286,8 +1521,9 @@ function update(dt, now) {
             if (!hitPart) {
                 const core = getBossRegionRect(boss, boss.hitboxDef.core);
                 if (b.x < core.x+core.w && b.x+b.w > core.x && b.y < core.y+core.h && b.y+b.h > core.y) {
-                    if (!b.pierce || --b.hitsLeft <= 0) player.bullets.splice(i, 1);
+                    player.bullets.splice(i, 1);
                     boss.hp -= b.dmg;
+                    boss.hitFlash = 0.06;
                     sfx.bossHit();
                     createExplosion(b.x, b.y, "#f00", 3);
                     checkBossPhase();
@@ -1303,9 +1539,18 @@ function update(dt, now) {
         for (let j = enemies.length - 1; j >= 0; j--) {
             let e = enemies[j];
             if (b.x > e.x-e.w/2 && b.x < e.x+e.w/2 && b.y > e.y-e.h/2 && b.y < e.y+e.h/2) {
-                e.hp -= b.dmg;
+                // 貫通弾は同じ敵に重なっている間じゅう毎フレーム当たってしまうので、当てた敵を覚えて2度目は素通りさせる
+                if (b.hitList) { if (b.hitList.includes(e)) continue; b.hitList.push(e); }
+                // 接近撃ち: 敵に近いほど与えるダメージが増える(危険を冒すほど速く倒せる)。
+                // 誘導弾・カウンター弾は対象外(自機の位置取りの見返りなので、直進する主砲だけに付ける)。
+                const gap = coreY() - e.y;
+                const closeMul = b.homing ? 1 : (gap < 110 ? 1.6 : (gap < 190 ? 1.25 : 1));
+                e.hp -= b.dmg * closeMul;
+                // 被弾反応: 白く光り、空中の敵は少し押し戻される
+                e.hitFlash = 0.09;
+                if (e.kind === "air") e.y -= 2.5;
                 if (!b.pierce || --b.hitsLeft <= 0) player.bullets.splice(i, 1);
-                createExplosion(b.x, b.y, "#0af", 3);
+                createExplosion(b.x, b.y, closeMul > 1.3 ? "#ffe14d" : "#0af", closeMul > 1.3 ? 5 : 3);
                 if (e.hp <= 0) {
                     killEnemy(e, j);
                     if (spGauge >= 100 && player.weaponLv < 3) { }
@@ -1377,6 +1622,11 @@ function update(dt, now) {
         const e = enemies[i];
         e.t += dt;
         e.y += e.vy * dt;
+        if (e.hitFlash > 0) e.hitFlash -= dt;
+        // 体力が減った中型以上の敵は煙を吹く(あと少しで倒せる合図)
+        if (e.maxHp >= 3 && e.hp <= e.maxHp * 0.45 && Math.random() < dt * 14) {
+            particles.push({ x: e.x + (Math.random()-0.5)*e.w*0.4, y: e.y, vx: (Math.random()-0.5)*1.2, vy: -1.5 - Math.random(), life: 0.9, color: "#555", size: 2.5 + Math.random()*2 });
+        }
         // 移動パターン(move): 飛行タイプは既存の直進/ジグザグ路線を踏襲・拡張、地上/海上タイプは
         // 自律的にマニューバせず、地形と同じ速度で流れるだけ(旋回砲塔は微小な揺れのみ)。
         if (e.move === "zigzag") {
@@ -1428,6 +1678,9 @@ function update(dt, now) {
                 const len = Math.max(1, Math.hypot(dx,dy));
                 enemyBullets.push({ x: e.x, y: e.y, w: 4, h: 8, vx: dx/len*100, vy: dy/len*100 + 70 });
             }
+            // 被弾判定をコアだけに絞った分、弾は避けやすくなっている。その分だけ雑魚の射撃間隔を詰めて
+            // 「避けられるが、ちゃんと忙しい」密度にする。
+            e.shootT *= 0.75;
             // Hardループ限定の追加弾: 通常弾に加えて射撃パターンごとに1パターン上乗せ(既存パターンは変更しない)
             if (isHardMode()) {
                 if (e.shoot === "fighter") {
@@ -1447,6 +1700,7 @@ function update(dt, now) {
     // 敵弾
     for (let i = enemyBullets.length - 1; i >= 0; i--) {
         let eb = enemyBullets[i];
+        if (!eb) continue; // 被弾時の弾消しで配列が縮んだ直後は、添字が配列の外を指すことがある
         if (eb.homing) {
             // 自機弾のホーミング実装(turnRate/速度ブレンド)と同じ考え方を敵弾にも適用。
             // turnRateを緩めに設定することで、必ず避けられる程度の追尾に留める。
@@ -1461,11 +1715,62 @@ function update(dt, now) {
         eb.x += (eb.vx||0) * dt;
         eb.y += (eb.vy||220) * dt;
         if (eb.y > canvas.height || eb.y < -20 || eb.x < -20 || eb.x > canvas.width+20) { enemyBullets.splice(i, 1); continue; }
-        if (eb.x-eb.w/2 < player.x+player.w && eb.x+eb.w/2 > player.x && eb.y-eb.h/2 < player.y+player.h && eb.y+eb.h/2 > player.y) {
+        // 被弾判定は自機中心のコア(小さな点)だけ。機体の翼や胴体を弾がすり抜けるのは仕様。
+        const cdx = Math.abs(eb.x - coreX()), cdy = Math.abs(eb.y - coreY());
+        if (cdx < eb.w/2 + CORE_R && cdy < eb.h/2 + CORE_R) {
             enemyBullets.splice(i, 1);
             damagePlayer(now);
+            continue;
+        }
+        // かすり: コアのすぐ横を弾が通過したら、火花・音・振動で知らせてSPゲージを溜める(弾1発につき1回)。
+        if (!eb.grazed && player.invuln <= 0) {
+            const gd = Math.hypot(eb.x - coreX(), eb.y - coreY());
+            if (gd < GRAZE_R) {
+                eb.grazed = true;
+                addGauge(4 * (player.ship.grazeMul || 1));
+                addScore(10);
+                grazeRingT = 0.18;
+                for (let k = 0; k < 4; k++) particles.push({ x: eb.x, y: eb.y, vx: (Math.random()-0.5)*5, vy: (Math.random()-0.5)*5, life: 0.7, color: "#bff", size: 1.6 });
+                beep(1700 + Math.random()*300, 0.03, "square", 0.035);
+                vib(6);
+                // 紙一重スロー: 本当にギリギリ(コアから数px)だった時だけ、一瞬だけ時間が遅くなる。
+                if (gd < CORE_R + Math.max(eb.w, eb.h)/2 + 5 && slowCooldown <= 0) {
+                    timeSlowT = 0.2; slowCooldown = 1.4;
+                    beep(900, 0.18, "sine", 0.05, 400);
+                }
+            }
         }
     }
+
+    // 誘爆: 撃破時に予約された爆風が少し遅れて周囲の敵を巻き込む。巻き込まれて倒れた敵もまた爆風を出すので連鎖する。
+    for (let i = pendingBlasts.length - 1; i >= 0; i--) {
+        const pb = pendingBlasts[i];
+        if (!pb.fired) {
+            pb.t -= dt;
+            if (pb.t <= 0) {
+                pb.fired = true;
+                for (let j = enemies.length - 1; j >= 0; j--) {
+                    const e = enemies[j];
+                    if (Math.hypot(e.x - pb.x, e.y - pb.y) < pb.r + Math.min(e.w, e.h) * 0.3) {
+                        e.hp -= pb.dmg; e.hitFlash = 0.1;
+                        if (e.hp <= 0) killEnemy(e, j);
+                    }
+                }
+            }
+        } else {
+            pb.life -= dt;
+            if (pb.life <= 0) pendingBlasts.splice(i, 1);
+        }
+    }
+
+    // メダル(弾消しで生まれた得点アイテム)は自機へ吸い寄せられる
+    items.forEach(it => {
+        if (!it.magnet) return;
+        const dx = coreX() - (it.x + it.w/2), dy = coreY() - (it.y + it.h/2);
+        const len = Math.max(1, Math.hypot(dx, dy));
+        it.mspd = Math.min(520, (it.mspd || 60) + 700 * dt);
+        it.x += dx/len * it.mspd * dt; it.y += dy/len * it.mspd * dt;
+    });
 
     // 女王バチのデコイ分身(bossDecoys)の更新: 寿命が尽きたら消滅、たまに単発弾を撃つ。
     // 自機との接触判定はあえて付けていない(本体の当たり判定と混同されるのを避けるための判断。詳細はspawnBossDecoysのコメント参照)。
@@ -1503,7 +1808,10 @@ function update(dt, now) {
     // 敵機体と自機の衝突
     for (let i = enemies.length-1; i>=0; i--) {
         const e = enemies[i];
-        if (e.x-e.w/2 < player.x+player.w && e.x+e.w/2 > player.x && e.y-e.h/2 < player.y+player.h && e.y+e.h/2 > player.y) {
+        // 体当たりの判定も弾と同じ考え方で絞る: 自機は中心付近の小さな箱、敵は見た目の7割の箱。
+        // (接近撃ちで敵のそばに寄る遊びを成立させるため、翼がかすった程度では被弾にしない)
+        const bx = coreX(), by = coreY(), br = 6;
+        if (Math.abs(e.x - bx) < e.w*0.35 + br && Math.abs(e.y - by) < e.h*0.35 + br) {
             createExplosion(e.x, e.y, "#ffa040", 12);
             enemies.splice(i,1);
             damagePlayer(now);
@@ -1513,14 +1821,16 @@ function update(dt, now) {
     // ボスとの接触判定(3層当たり判定): coreに触れたら即死級ダメージ、weaponsはグレイズのみで死なない
     if (bossIsVulnerable()) {
         const core = getBossRegionRect(boss, boss.hitboxDef.core);
-        if (player.x < core.x+core.w && player.x+player.w > core.x && player.y < core.y+core.h && player.y+player.h > core.y) {
+        const bx = coreX(), by = coreY(), br = 6;
+        if (bx + br > core.x && bx - br < core.x+core.w && by + br > core.y && by - br < core.y+core.h) {
             damagePlayer(now);
         }
     }
 
     for(let i=particles.length-1; i>=0; i--) {
         let p = particles[i];
-        p.x += p.vx; p.y += p.vy; p.life -= dt * 2;
+        // 1フレームあたりの移動量で書かれていた古い実装を、経過時間基準に直す(スロー中は粒もゆっくり動く)。
+        p.x += p.vx * dt * 60; p.y += p.vy * dt * 60; p.life -= dt * 2;
         if(p.life <= 0) particles.splice(i, 1);
     }
 
@@ -1547,6 +1857,7 @@ function applyItem(type) {
     }
     else if (type === "life") { life = Math.min(9, life+1); document.getElementById("life").innerText = life; }
     else if (type === "score") { addScore(300 * (1+Math.floor(comboCount/5))); }
+    else if (type === "medal") { addScore(40 * (1+Math.floor(comboCount/5))); }
 }
 
 const BOSS_DRIFT_SPEED = 35;   // 海竜/白虎の通常戦闘時のゆったりした横ドリフト速度(調整用定数)
@@ -1558,6 +1869,9 @@ function destroyWeapon(boss, wpn) {
     const r = getBossRegionRect(boss, wpn);
     createExplosion(r.x + r.w/2, r.y + r.h/2, "#ffcf6b", 18);
     sfx.explode();
+    // 部位破壊の見返り: 画面の敵弾がすべてメダルに変わり、得点とゲージが入る。
+    cancelBullets(); addScore(800); addGauge(15);
+    addHitStop(0.1); shake = Math.max(shake, 16); vib(35);
     // パーツ破壊と弾幕パターンの連携(follow-up実装): 各ボスのbossAttackXXX関数がboss.weaponsの
     // destroyedフラグを直接参照しているため、ここで別途処理する必要はない。
     // 海竜改: turretL/turretR破壊でその砲塔からの射撃が止まる(両方破壊で本体中心にフォールバック)
@@ -1819,6 +2133,8 @@ function updateBoss(dt, now) {
         return;
     }
     boss.timer += dt; boss.attackTimer += dt;
+    if (boss.hitFlash > 0) boss.hitFlash -= dt;
+    boss.weapons.forEach(w => { if (w.hitFlash > 0) w.hitFlash -= dt; });
 
     if (boss.def.entranceType === "fadeIn") {
         updateQueenBeeMovement(dt); // 女王バチは専用のダッシュ&ホバー移動
@@ -1927,6 +2243,7 @@ function draw(dt) {
                 ctx.translate(e.x, e.y);
                 ctx.rotate(e.facingAngle || Math.PI);
                 ctx.drawImage(img, -e.w/2, -e.h/2, e.w, e.h);
+                if (e.hitFlash > 0) { ctx.globalCompositeOperation = "lighter"; ctx.drawImage(img, -e.w/2, -e.h/2, e.w, e.h); ctx.drawImage(img, -e.w/2, -e.h/2, e.w, e.h); }
                 ctx.restore();
             } else {
                 // 通常の敵機/艦艇は上から自機に向かって降りてくるため、機首が下(自機側)を向くよう180度回転して描画する。
@@ -1934,6 +2251,8 @@ function draw(dt) {
                 ctx.translate(e.x, e.y);
                 ctx.rotate(Math.PI);
                 ctx.drawImage(img, -e.w/2, -e.h/2, e.w, e.h);
+                // 被弾フラッシュ: 同じ絵を加算合成で重ねて白く光らせる(絵の形のまま光るので四角くならない)
+                if (e.hitFlash > 0) { ctx.globalCompositeOperation = "lighter"; ctx.drawImage(img, -e.w/2, -e.h/2, e.w, e.h); ctx.drawImage(img, -e.w/2, -e.h/2, e.w, e.h); }
                 ctx.restore();
             }
             ctx.imageSmoothingEnabled = false;
@@ -1951,6 +2270,8 @@ function draw(dt) {
             const img = boss.def.outlineImg || boss.def.img;
             ctx.imageSmoothingEnabled = true;
             ctx.drawImage(img, -boss.w/2, -boss.h/2, boss.w, boss.h);
+            // 本体に当たっている間は全体がうっすら光る(当てている実感)
+            if (boss.hitFlash > 0) { ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.55; ctx.drawImage(img, -boss.w/2, -boss.h/2, boss.w, boss.h); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
             ctx.imageSmoothingEnabled = false;
         } else {
             const s = boss.def.sprite, scale = boss.w / s.w;
@@ -2057,10 +2378,55 @@ function draw(dt) {
                 drawSprite(s, player.x - (s.w*scale - player.w)/2, player.y - (s.h*scale - player.h)/2, scale, false);
             }
         }
+        // コア(被弾判定の位置)の表示。機体の絵を隠さないよう、貼り付けた丸ではなく
+        // 「機体の中心に灯るエネルギーの光」として加算合成で淡く重ねる:
+        // 柔らかい光のにじみ + 小さな白い芯 + ゆっくり回る細い2本の弧。
+        // ゲージ満タン(カウンター可)の時は弧が金色に変わり、かすった瞬間は輪が外へ広がる。
+        const cxp = coreX(), cyp = coreY(), tNow = Date.now() / 1000;
+        const ready = spGauge >= 100;
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const pulse = 0.75 + 0.25 * Math.sin(tNow * 6);
+        const glow = ctx.createRadialGradient(cxp, cyp, 0, cxp, cyp, 9);
+        glow.addColorStop(0, ready ? `rgba(255,230,140,${0.55*pulse})` : `rgba(120,230,255,${0.5*pulse})`);
+        glow.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(cxp, cyp, 9, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = ready ? "rgba(255,215,90,0.9)" : "rgba(150,240,255,0.75)";
+        ctx.lineWidth = 1;
+        const rot = tNow * 2.4;
+        ctx.beginPath(); ctx.arc(cxp, cyp, 5.5, rot, rot + 1.5); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cxp, cyp, 5.5, rot + Math.PI, rot + Math.PI + 1.5); ctx.stroke();
+        if (grazeRingT > 0) {
+            const gp = 1 - grazeRingT / 0.18;
+            ctx.strokeStyle = `rgba(200,250,255,${1 - gp})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(cxp, cyp, 6 + gp * 14, 0, Math.PI*2); ctx.stroke();
+        }
+        ctx.restore();
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(cxp, cyp, 1.8, 0, Math.PI*2); ctx.fill();
     }
+
+    // 誘爆の爆風の輪(発火後に外へ広がって消える)
+    pendingBlasts.forEach(pb => {
+        if (!pb.fired) return;
+        const p = 1 - pb.life / 0.22;
+        ctx.strokeStyle = `rgba(255,190,90,${(1 - p) * 0.8})`;
+        ctx.lineWidth = 3 * (1 - p) + 0.5;
+        ctx.beginPath(); ctx.arc(pb.x, pb.y, pb.r * (0.45 + 0.55 * p), 0, Math.PI*2); ctx.stroke();
+    });
 
     // アイテム
     items.forEach(it => {
+        if (it.type === "medal") {
+            // メダル: 小さな金色のひし形(弾消しで大量に出るので軽い描画にする)
+            const mx = it.x + it.w/2, my = it.y + it.h/2;
+            ctx.fillStyle = "#ffd84a";
+            ctx.beginPath(); ctx.moveTo(mx, my-5); ctx.lineTo(mx+4, my); ctx.lineTo(mx, my+5); ctx.lineTo(mx-4, my); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#fff8c8"; ctx.fillRect(mx-1, my-2, 2, 2);
+            return;
+        }
         const colors = { power:"#0af", bomb:"#f55", life:"#3f3", score:"#fa0" };
         ctx.fillStyle = colors[it.type] || "#fff";
         ctx.beginPath(); ctx.arc(it.x+7, it.y+7, 7, 0, Math.PI*2); ctx.fill();
@@ -2089,11 +2455,26 @@ function draw(dt) {
             ctx.fillStyle = grad;
             ctx.beginPath(); ctx.arc(eb.x, eb.y, r, 0, Math.PI*2); ctx.fill();
         } else {
-            ctx.fillStyle = eb.color || "#f33"; ctx.fillRect(eb.x-eb.w/2, eb.y-eb.h/2, eb.w, eb.h);
+            // 敵弾は「暗い縁取り + 色の玉 + 白い芯」の3層で描く。森や基地の上でも見失わないための
+            // 定番の描き方で、見た目は被弾判定より一回り大きい(=見た目より当たりにくく、かすりやすい)。
+            const r = Math.max(eb.w, eb.h) / 2 + 1.5;
+            ctx.fillStyle = "rgba(40,0,10,0.85)";
+            ctx.beginPath(); ctx.arc(eb.x, eb.y, r + 1.5, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = eb.color || "#ff4a5a";
+            ctx.beginPath(); ctx.arc(eb.x, eb.y, r, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = "#fff";
+            ctx.beginPath(); ctx.arc(eb.x, eb.y, r * 0.35, 0, Math.PI*2); ctx.fill();
         }
     });
 
     if (bombFlashT > 0) { ctx.fillStyle = `rgba(255,220,150,${bombFlashT})`; ctx.fillRect(0,0,canvas.width,canvas.height); }
+    if (counterFlashT > 0) { ctx.fillStyle = `rgba(120,255,255,${counterFlashT * 1.2})`; ctx.fillRect(0,0,canvas.width,canvas.height); }
+    // 紙一重スロー中は画面の縁を青く締めて「時間が遅くなっている」と分かるようにする
+    if (timeSlowT > 0) {
+        const vg = ctx.createRadialGradient(canvas.width/2, canvas.height/2, 120, canvas.width/2, canvas.height/2, 330);
+        vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(60,160,255,0.35)");
+        ctx.fillStyle = vg; ctx.fillRect(0,0,canvas.width,canvas.height);
+    }
 
     ctx.restore();
 }
@@ -2119,6 +2500,20 @@ function gameLoop(timestamp) {
     if (dt > 0.1) dt = 0.1;
     lastTime = timestamp;
     updateFpsCounter(timestamp);
+    // ヒットストップ: 大きな撃破や被弾の瞬間、世界を数フレームだけ止めて「重さ」を出す。
+    // 止めている間も画面は描き続ける(揺れ・フラッシュは動かす)。
+    const rawDt = dt;
+    if (slowCooldown > 0) slowCooldown -= rawDt;
+    if (counterFlashT > 0) counterFlashT -= rawDt;
+    if (grazeRingT > 0) grazeRingT -= rawDt;
+    if (hitStopT > 0) {
+        hitStopT -= rawDt;
+        try { draw(0); } catch (err) { showCrashOverlay(err); return; }
+        requestAnimationFrame(gameLoop);
+        return;
+    }
+    // 紙一重スロー: ギリギリで躱した瞬間だけ世界が遅くなる。
+    if (timeSlowT > 0) { timeSlowT -= rawDt; dt *= 0.35; }
     // update()/draw()内で例外が起きると、それまでrequestAnimationFrameがただ止まるだけで
     // プレイヤーからは「無言のフリーズ」にしか見えず、原因の手がかりが一切残らなかった。
     // ここで捕まえて画面上にエラー内容を表示し、次回発生時に実際の原因を報告してもらえるようにする。
