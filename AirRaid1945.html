@@ -582,6 +582,13 @@ let slowCooldown = 0;    // 紙一重スローの再発動待ち(連発で邪魔
 let pendingBlasts = [];  // 誘爆の爆風: { x, y, r, dmg, t(発火までの秒), life(見た目の残り) }
 let counterFlashT = 0;   // カウンター発動時の画面フラッシュ
 let grazeRingT = 0;      // かすり時にコアの周りへ出す輪の残り時間
+// 旋回時の傾き表現用の作業キャンバス(毎フレーム作り直さず使い回す)
+let bankCanvas = null;
+function getBankCanvas(w, h) {
+    if (!bankCanvas) bankCanvas = document.createElement("canvas");
+    if (bankCanvas.width !== w || bankCanvas.height !== h) { bankCanvas.width = w; bankCanvas.height = h; }
+    return bankCanvas;
+}
 function vib(pattern) { try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {} }
 function addHitStop(sec) { hitStopT = Math.max(hitStopT, sec); }
 function addGauge(n) {
@@ -1473,6 +1480,15 @@ function update(dt, now) {
     if (comboCount > 0) {
         comboTimer += dt;
         if (comboTimer > 3) { comboCount = Math.max(0, comboCount - 1); comboTimer = 0; }
+    }
+
+    // 傾き量(-1=左いっぱい〜+1=右いっぱい): 直前フレームからの横移動の速さで決め、滑らかに追従させる
+    // (動き出しでじわっと傾き、止まるとすっと水平に戻る)。
+    if (dt > 0) {
+        const vxNow = (player.x - (player.prevX === undefined ? player.x : player.prevX)) / dt;
+        const target = Math.max(-1, Math.min(1, vxNow / 240));
+        player.bank = (player.bank || 0) + (target - (player.bank || 0)) * Math.min(1, dt * 9);
+        player.prevX = player.x;
     }
 
     fireWeapon(now);
@@ -2371,7 +2387,34 @@ function draw(dt) {
                 const img = player.ship.outlineImg || player.ship.img;
                 const rh = 56, rw = rh * (img.width / img.height);
                 ctx.imageSmoothingEnabled = true;
-                ctx.drawImage(img, player.x + player.w/2 - rw/2, player.y + player.h/2 - rh/2, rw, rh);
+                // 旋回時の傾き: 傾いた絵は無いので、1枚の絵を横方向に縮めて「薄くなる」見え方を作る。
+                // さらに機体の形に切り抜いた明暗(傾いた側の翼を暗く、反対側を明るく)を重ねて傾きを強調する。
+                const bank = player.bank || 0, ab = Math.abs(bank);
+                if (ab < 0.03) {
+                    ctx.drawImage(img, player.x + player.w/2 - rw/2, player.y + player.h/2 - rh/2, rw, rh);
+                } else {
+                    const bc = getBankCanvas(Math.ceil(rw), rh), bctx = bc.getContext("2d");
+                    bctx.globalCompositeOperation = "source-over";
+                    bctx.clearRect(0, 0, bc.width, bc.height);
+                    bctx.imageSmoothingEnabled = true;
+                    bctx.drawImage(img, 0, 0, bc.width, bc.height);
+                    bctx.globalCompositeOperation = "source-atop"; // 機体の絵がある所にだけ明暗を乗せる
+                    const g = bctx.createLinearGradient(0, 0, bc.width, 0);
+                    const dark = `rgba(0,0,20,${0.42 * ab})`, lite = `rgba(255,255,255,${0.22 * ab})`;
+                    g.addColorStop(0, bank < 0 ? dark : lite);
+                    g.addColorStop(0.5, "rgba(0,0,0,0)");
+                    g.addColorStop(1, bank < 0 ? lite : dark);
+                    bctx.fillStyle = g; bctx.fillRect(0, 0, bc.width, bc.height);
+                    // 左右を同じだけ縮めると「細くなった」だけに見えて傾いて見えにくい、との指摘により、
+                    // 機体を中心線で左右半分に分け、倒した側の翼だけを大きく縮める(反対側はほぼそのまま)。
+                    // 中心線(胴体)の位置は動かさないので、コアの光や当たり判定とはズレない。
+                    const half = bc.width / 2, cxs = player.x + player.w/2, top = player.y + player.h/2 - rh/2;
+                    const nearScale = 1 - 0.5 * ab;   // 倒した側: 最大で半分の長さまで縮む
+                    const farScale = 1 - 0.04 * ab;   // 反対側: ほぼ元のまま
+                    const lS = bank < 0 ? nearScale : farScale, rS = bank < 0 ? farScale : nearScale;
+                    ctx.drawImage(bc, 0, 0, half, bc.height, cxs - (rw/2) * lS, top, (rw/2) * lS + 0.5, rh);
+                    ctx.drawImage(bc, half, 0, half, bc.height, cxs, top, (rw/2) * rS, rh);
+                }
                 ctx.imageSmoothingEnabled = false;
             } else {
                 const s = player.ship.sprite, scale = 1.7;
